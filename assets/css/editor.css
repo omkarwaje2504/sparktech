@@ -292,3 +292,20 @@
 .cms-blocktype span { font: 400 12px/1.4 var(--cms-font); color: var(--cms-muted); }
 .cms-editing [data-blk] { min-height: 48px; }
 .cms-editing .st-popup { z-index: calc(var(--cms-z) - 10); }
+
+/* Media gallery: "+ Add new item" box (app/views/blocks.php) and its dialog (openMediaAdder) */
+.cms-add-tile { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 160px; padding: 16px; border: 2px dashed #94a3b8; border-radius: 16px; background: rgba(14, 165, 233, 0.04); color: #0c4a6e; text-align: center; cursor: pointer; transition: border-color 0.15s, background 0.15s; font-family: var(--cms-font); }
+.cms-add-tile:hover, .cms-add-tile:focus-visible { border-color: #0ea5e9; background: rgba(14, 165, 233, 0.1); }
+.cms-add-tile b { font-size: 16px; font-weight: 700; }
+.cms-add-tile small { font-size: 12px; color: #64748b; }
+.cms-add-plus { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 999px; background: #0ea5e9; color: #fff; font-size: 28px; line-height: 1; box-shadow: 0 8px 20px rgba(14, 165, 233, 0.35); }
+.cms-media-adder .cms-kind-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0; margin: 0 0 16px; }
+.cms-media-adder .cms-kind-tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 6px; border: 1px solid var(--cms-line); border-radius: 10px; color: #334155; background: #fff; }
+.cms-media-adder .cms-kind-tabs button svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.cms-media-adder .cms-kind-tabs button.is-on { border-color: #0ea5e9; background: #f0f9ff; color: #0369a1; box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2); }
+.cms-media-adder .cms-img-actions { padding: 0; border: 0; background: none; }
+.cms-media-adder .cms-media-picked { color: #334155; word-break: break-word; }
+.cms-media-status { min-height: 16px; font-weight: 600; color: #0369a1; }
+.cms-yt-preview { margin-top: 10px; }
+.cms-yt-preview img { display: block; width: 100%; border-radius: 10px; aspect-ratio: 16 / 9; object-fit: cover; }
+.cms-yt-preview span { font-size: 12px; color: #b45309; }

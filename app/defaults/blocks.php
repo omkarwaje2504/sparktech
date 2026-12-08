@@ -31,20 +31,19 @@ return [
             'button' => ['label' => 'Send Your Enquiry', 'href' => '/contact/'],
         ],
     ],
+    // Media gallery: each item is a photo, an uploaded video (image.src = .mp4/.webm) or a
+    // YouTube link (youtube), with its title (caption) shown below. Items are added with the
+    // "+ Add new item" box in the live editor. click: open (large view) | none (no pop-up).
     'gallery' => [
-        'label' => 'Photo gallery',
-        'hint' => 'Grid of photos with captions; click opens a full-screen view.',
+        'label' => 'Media gallery',
+        'hint' => 'Photos, videos and YouTube links, each with a title below. You choose whether a click opens it large.',
         'data' => [
-            'type' => 'gallery', 'visible' => true, 'bg' => 'white', 'columns' => '3', 'anchor' => '',
+            'type' => 'gallery', 'visible' => true, 'bg' => 'white', 'columns' => '3', 'shape' => 'landscape', 'click' => 'open', 'anchor' => '',
             'eyebrow' => 'Gallery',
-            'title' => 'Project',
-            'highlight' => 'photos',
+            'title' => 'Photos',
+            'highlight' => '& videos',
             'subtitle' => '',
-            'items' => [
-                ['image' => ['src' => '/images/about-us/manufacturing-facility/factory.webp', 'alt' => ''], 'caption' => 'Factory'],
-                ['image' => ['src' => '/images/about-us/manufacturing-facility/fabrication.webp', 'alt' => ''], 'caption' => 'Fabrication'],
-                ['image' => ['src' => '/images/about-us/manufacturing-facility/assembly.webp', 'alt' => ''], 'caption' => 'Assembly'],
-            ],
+            'items' => [],
         ],
     ],
     'cards' => [

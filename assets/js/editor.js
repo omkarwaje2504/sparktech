@@ -621,6 +621,146 @@
   }
   document.querySelectorAll('[data-cms-list-photo]').forEach(buildPhotoAdder);
 
+  // Media gallery sections: the dashed "+ Add new item" box asks for a photo (one or
+  // several), a video file or a YouTube link, and the title shown below it.
+  var VIDEO_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg>';
+  document.addEventListener('click', function (e) {
+    var tile = e.target.closest && e.target.closest('[data-cms-add-media]');
+    if (!tile) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var p = tile.getAttribute('data-cms-add-media').split('|');
+    openMediaAdder(p[0], p[1]);
+  });
+
+  function openMediaAdder(doc, path) {
+    var kind = 'image';
+    var picked = { image: [], video: [] }; // File objects, or { url, name } from the library
+    var panes = {};
+    var tabs = h('div', { class: 'cms-modal-tabs cms-kind-tabs', role: 'tablist', 'aria-label': 'Type of item' });
+    var status = h('p', { class: 'cms-hint cms-media-status', 'aria-live': 'polite' });
+    var titleIn = h('input', { type: 'search', placeholder: 'e.g. 200 TPD refinery, Bangladesh', maxlength: '160' });
+    var titleHint = h('p', { class: 'cms-hint' });
+    var ytIn = h('input', { type: 'search', placeholder: 'https://www.youtube.com/watch?v=…' });
+    var ytPreview = h('div', { class: 'cms-yt-preview' });
+    var addItemBtn = h('button', { type: 'button', class: 'cms-btn cms-btn-primary', text: 'Add to gallery', onclick: submit });
+    var close = function () { m.remove(); };
+
+    function busy(on, text) { addItemBtn.disabled = on; status.textContent = text || ''; }
+    function refresh() {
+      Object.keys(panes).forEach(function (k) { panes[k].style.display = k === kind ? '' : 'none'; });
+      Array.prototype.forEach.call(tabs.children, function (b) {
+        var on = b.getAttribute('data-kind') === kind;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      ['image', 'video'].forEach(function (k) {
+        var names = picked[k].map(function (f) { return f.name; });
+        panes[k].querySelector('.cms-media-picked').textContent = names.length
+          ? (names.length > 1 ? names.length + ' files: ' : 'Chosen: ') + names.join(', ') : 'Nothing chosen yet.';
+      });
+      titleHint.textContent = kind === 'image' && picked.image.length > 1 ? 'Leave empty to use each file’s name as its title.'
+        : kind === 'youtube' ? 'Leave empty to use the video’s own title from YouTube.' : 'Optional — you can change it later.';
+      var id = youtubeId(ytIn.value);
+      ytPreview.innerHTML = id ? '<img src="https://i.ytimg.com/vi/' + id + '/hqdefault.jpg" alt="Video preview">'
+        : (ytIn.value.trim() ? '<span>That is not a YouTube video link yet.</span>' : '');
+    }
+    function chooseFiles(k) {
+      var input = h('input', { type: 'file', accept: k === 'video' ? 'video/mp4,video/webm' : 'image/*', style: 'display:none' });
+      if (k === 'image') input.multiple = true;
+      document.body.appendChild(input);
+      input.addEventListener('change', function () {
+        picked[k] = Array.prototype.slice.call(input.files);
+        input.remove();
+        refresh();
+      });
+      input.click();
+    }
+    function pickPane(k, text, hint) {
+      return h('div', { class: 'cms-field', role: 'tabpanel' }, [
+        h('div', { class: 'cms-img-actions' }, [
+          h('button', { type: 'button', class: 'cms-btn cms-btn-primary', text: text, onclick: function () { chooseFiles(k); } }),
+          h('button', { type: 'button', class: 'cms-btn', text: '▦ Choose from library', onclick: function () {
+            openLibrary(k).then(function (u) { if (u) { picked[k] = [{ url: u, name: u.split('/').pop() }]; refresh(); } });
+          } })
+        ]),
+        h('p', { class: 'cms-hint cms-media-picked' }),
+        h('p', { class: 'cms-hint', text: hint })
+      ]);
+    }
+    function save(items) {
+      if (!items.length) { busy(false); return null; }
+      busy(true, 'Adding…');
+      return api('list', { doc: doc, path: path, op: 'add_media', items: items }).then(function () {
+        close();
+        toast(items.length > 1 ? items.length + ' items added — hover one to edit it' : 'Item added — hover it to edit', 'ok');
+        setTimeout(reloadKeepingScroll, 500);
+      }).catch(function (err) { busy(false); toast(err.message, 'error'); });
+    }
+    function submit() {
+      var title = titleIn.value.trim();
+      if (kind === 'youtube') {
+        var id = youtubeId(ytIn.value);
+        if (!id) { toast('Paste a YouTube video link first.', 'error'); ytIn.focus(); return; }
+        busy(true, 'Adding…');
+        var named = title || !window.fetch ? Promise.resolve(title)
+          : fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id))
+            .then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { return (j && j.title) || ''; }).catch(function () { return ''; });
+        named.then(function (t) { return save([{ type: 'youtube', url: id, title: t }]); });
+        return;
+      }
+      var files = picked[kind];
+      if (!files.length) { toast(kind === 'video' ? 'Choose a video first.' : 'Choose at least one image first.', 'error'); return; }
+      var items = [], i = 0;
+      busy(true);
+      var next = function () {
+        if (i >= files.length) return save(items);
+        var f = files[i++];
+        var name = title || niceName(f.name);
+        if (f.url) { items.push({ type: kind, url: f.url, title: name }); return next(); }
+        status.textContent = 'Uploading ' + i + ' of ' + files.length + '…';
+        return upload(f, function (pct) { status.textContent = 'Uploading ' + i + ' of ' + files.length + '… ' + Math.round(pct * 100) + '%'; })
+          .then(function (res) { items.push({ type: kind, url: res.url, title: name }); })
+          .catch(function (err) { toast(f.name + ': ' + err.message, 'error'); })
+          .then(next);
+      };
+      next();
+    }
+
+    var tab = function (k, html) {
+      return h('button', { type: 'button', role: 'tab', 'data-kind': k, html: html, onclick: function () {
+        kind = k;
+        refresh();
+        if (k === 'youtube') ytIn.focus();
+      } });
+    };
+    tabs.appendChild(tab('image', ICON.photos + ' Image'));
+    tabs.appendChild(tab('video', VIDEO_ICON + ' Video'));
+    tabs.appendChild(tab('youtube', ICON.youtube + ' YouTube link'));
+    panes.image = pickPane('image', 'Choose image(s)…', 'Select several at once — each becomes its own item. Photos are converted to WebP.');
+    panes.video = pickPane('video', 'Choose a video…', 'MP4 or WebM, up to ' + (CFG.uploadMax || 'the server limit') + '. Short clips load fastest.');
+    panes.youtube = h('div', { class: 'cms-field', role: 'tabpanel' }, [h('label', { class: 'cms-flabel', text: 'YouTube link' }), ytIn, ytPreview]);
+    ytIn.addEventListener('input', refresh);
+    titleIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+
+    var m = h('div', { class: 'cms-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add new item', onclick: function (e) { if (e.target === m) close(); } }, [
+      h('div', { class: 'cms-modal-box is-small cms-media-adder' }, [
+        h('div', { class: 'cms-modal-head' }, [h('h3', { text: 'Add new item' }), h('button', { class: 'cms-x', type: 'button', 'aria-label': 'Close', text: '×', onclick: close })]),
+        h('div', { class: 'cms-confirm-body' }, [
+          h('p', { class: 'cms-flabel', text: 'What do you want to add?' }),
+          tabs, panes.image, panes.video, panes.youtube,
+          h('div', { class: 'cms-field' }, [h('label', { class: 'cms-flabel', text: 'Title (shown below)' }), titleIn, titleHint]),
+          status
+        ]),
+        h('div', { class: 'cms-confirm-foot' }, [h('button', { class: 'cms-btn', type: 'button', text: 'Cancel', onclick: close }), addItemBtn])
+      ])
+    ]);
+    m.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    document.body.appendChild(m);
+    refresh();
+    tabs.firstChild.focus();
+  }
+
   // Bulk photo upload: every photo becomes a new item (gallery projects, photo grids…)
   function addPhotos(list, groupValue) {
     var field = list.getAttribute('data-cms-list-photo');

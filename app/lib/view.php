@@ -3,6 +3,26 @@
  * View rendering: page template → layout.
  */
 
+/** Menu address made comparable: "/about" → "/about/". Other sites, tel:, mailto: and #anchors stay as they are. */
+function nav_path(string $href): string
+{
+    $href = trim($href);
+    if ($href === '' || $href[0] === '#' || preg_match('~^([a-z][a-z0-9+.-]*:|//)~i', $href)) {
+        return $href;
+    }
+    $path = '/' . trim((string)parse_url($href, PHP_URL_PATH), '/');
+    return $path === '/' ? '/' : $path . '/';
+}
+
+/** True for a menu link to an added page that is not published (or was deleted). */
+function nav_link_pending(string $href): bool
+{
+    if (!preg_match('~^/([a-z0-9-]+)/$~', nav_path($href), $m) || in_array($m[1], Content::RESERVED, true)) {
+        return false;
+    }
+    return Content::row('page:' . $m[1]) !== null && !Content::pageExists($m[1], false);
+}
+
 /** Current request path relative to the base path, e.g. "/about/". */
 function current_path(): string
 {

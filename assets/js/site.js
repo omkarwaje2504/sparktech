@@ -86,6 +86,26 @@
   // ---------------------------------------------------------------------------
   // Header: scroll state, services dropdown, mobile menu
   // ---------------------------------------------------------------------------
+  // Top menu: when the links don't fit on one line (many pages on a laptop-sized
+  // screen), first tighten them, shrink the logo a little and hide the enquiry
+  // button (the phone number stays in the top bar); if they still don't fit,
+  // use the ☰ menu as on tablets. Nothing changes while everything fits.
+  function initMenuFit() {
+    var header = $('#site-header');
+    var row = $('[data-header-row]');
+    if (!header || !row) return;
+    var over = function () { return row.scrollWidth > row.clientWidth + 1; };
+    var fit = function () {
+      header.classList.remove('is-crowded', 'is-packed');
+      if (window.innerWidth < 1024 || !over()) return;
+      header.classList.add('is-crowded');
+      if (over()) header.classList.add('is-packed');
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  }
+
   function initHeader() {
     var header = $('#site-header');
     if (!header) return;
@@ -804,6 +824,106 @@
     });
   }
 
+  // ---------------------------------------------------------------------------
+  // Media gallery sections (app/views/blocks.php): a click opens the photo, video
+  // or YouTube video large, with previous / next through the section. Sections set
+  // to "don't open" play a YouTube video in place instead.
+  // ---------------------------------------------------------------------------
+  function initMediaGalleries() {
+    if (editing || !$('[data-media-gallery]')) return;
+    var youtube = function (id, title) {
+      var f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1';
+      f.title = title || 'YouTube video';
+      f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      f.allowFullscreen = true;
+      f.referrerPolicy = 'strict-origin-when-cross-origin';
+      return f;
+    };
+    var validId = function (id) { return /^[A-Za-z0-9_-]{11}$/.test(id || ''); };
+
+    var box = null, stage, caption, counter, prevBtn, nextBtn, items = [], index = 0, opener = null;
+    var show = function () {
+      var it = items[index], el;
+      stage.textContent = '';
+      if (it.kind === 'youtube') el = youtube(it.yt, it.title);
+      else if (it.kind === 'video') {
+        el = document.createElement('video');
+        el.src = it.src;
+        el.controls = true;
+        el.autoplay = true;
+        el.playsInline = true;
+      } else {
+        el = document.createElement('img');
+        el.src = it.src;
+        el.alt = it.title;
+      }
+      stage.appendChild(el);
+      caption.textContent = it.title;
+      counter.textContent = items.length > 1 ? (index + 1) + ' / ' + items.length : '';
+      prevBtn.hidden = nextBtn.hidden = items.length < 2;
+    };
+    var step = function (d) { index = (index + d + items.length) % items.length; show(); };
+    var close = function () {
+      box.classList.remove('is-open');
+      stage.textContent = ''; // removes the player, so playback stops
+      document.body.style.overflow = '';
+      opener && opener.focus();
+    };
+    var build = function () {
+      box = document.createElement('div');
+      box.className = 'st-lb st-mv';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', 'Gallery viewer');
+      box.innerHTML = '<button type="button" class="st-lb-x" aria-label="Close">&times;</button>' +
+        '<button type="button" class="st-lb-prev" aria-label="Previous">&#8249;</button>' +
+        '<figure><div class="st-mv-stage"></div><figcaption><span class="st-lb-caption"></span> <span class="st-lb-count"></span></figcaption></figure>' +
+        '<button type="button" class="st-lb-next" aria-label="Next">&#8250;</button>';
+      document.body.appendChild(box);
+      stage = $('.st-mv-stage', box);
+      caption = $('.st-lb-caption', box);
+      counter = $('.st-lb-count', box);
+      prevBtn = $('.st-lb-prev', box);
+      nextBtn = $('.st-lb-next', box);
+      box.addEventListener('click', function (e) {
+        if (e.target.closest('.st-lb-prev')) step(-1);
+        else if (e.target.closest('.st-lb-next')) step(1);
+        else if (e.target.closest('.st-lb-x') || !e.target.closest('figure')) close();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (!box.classList.contains('is-open')) return;
+        if (e.key === 'Escape') close();
+        else if (e.key === 'ArrowLeft' && items.length > 1) step(-1);
+        else if (e.key === 'ArrowRight' && items.length > 1) step(1);
+      });
+    };
+
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      var inline = e.target.closest('[data-media-inline]');
+      if (inline && validId(inline.dataset.yt)) {
+        var frame = youtube(inline.dataset.yt, inline.dataset.title);
+        inline.parentNode.replaceChild(frame, inline);
+        return;
+      }
+      var btn = e.target.closest('[data-media-open]');
+      var grid = btn && btn.closest('[data-media-gallery]');
+      if (!grid) return;
+      e.preventDefault();
+      var opens = $$('[data-media-open]', grid).filter(function (b) { return b.dataset.kind !== 'youtube' || validId(b.dataset.yt); });
+      items = opens.map(function (b) { return { kind: b.dataset.kind, src: b.dataset.src, yt: b.dataset.yt, title: b.dataset.title || '' }; });
+      index = Math.max(0, opens.indexOf(btn));
+      if (!items.length) return;
+      opener = btn;
+      if (!box) build();
+      show();
+      box.classList.add('is-open');
+      document.body.style.overflow = 'hidden';
+      $('.st-lb-x', box).focus();
+    });
+  }
+
   // Links to other websites open in a new tab.
   function initExternalLinks() {
     $$('a[href^="http"]').forEach(function (a) {
@@ -817,6 +937,7 @@
   function init() {
     initPopups();
     initLightboxGroups();
+    initMediaGalleries();
     initExternalLinks();
     initReveal();
     initHeader();
@@ -828,6 +949,7 @@
     initGallery();
     initActiveScroll();
     initContactForm();
+    initMenuFit();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -324,6 +324,51 @@ final class Content
         return $n;
     }
 
+    /**
+     * Change a few fields straight on the live site (e.g. the menu order from
+     * Admin → Pages): $changes [path => value] are written to both the published
+     * copy and the draft, so unpublished edits elsewhere in the doc stay drafts.
+     * The previous live version is kept in History.
+     */
+    public static function applyLive(string $name, array $changes, ?int $userId, string $note): void
+    {
+        if (!self::validName($name)) {
+            throw new InvalidArgumentException('Invalid document name.');
+        }
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+        $row = DB::row('SELECT * FROM {content_docs} WHERE doc = ?', [$name]);
+        $decode = function ($json) {
+            $data = $json === null || $json === '' ? [] : json_decode((string)$json, true);
+            return is_array($data) ? $data : [];
+        };
+        $published = self::upgrade($name, self::merge(self::defaults($name), $decode($row['published'] ?? null)));
+        $hasDraft = $row && $row['draft'] !== null && $row['draft'] !== $row['published'];
+        $draft = $hasDraft ? self::upgrade($name, self::merge(self::defaults($name), $decode($row['draft']))) : null;
+        foreach ($changes as $path => $value) {
+            self::setPath($published, $path, $value);
+            if ($draft !== null) {
+                self::setPath($draft, $path, $value);
+            }
+        }
+        $pubJson = json_encode($published, $flags);
+        $draftJson = $draft !== null ? json_encode($draft, $flags) : $pubJson;
+        DB::transaction(function () use ($row, $name, $userId, $note, $pubJson, $draftJson) {
+            if ($row && $row['published'] !== null) {
+                DB::insert('revisions', ['doc' => $name, 'data' => $row['published'], 'note' => 'Before: ' . $note,
+                    'user_id' => $userId, 'created_at' => now()]);
+            }
+            $values = ['draft' => $draftJson, 'published' => $pubJson, 'updated_at' => now(), 'published_at' => now(), 'updated_by' => $userId];
+            if ($row) {
+                DB::update('content_docs', $values, 'doc = ?', [$name]);
+            } else {
+                DB::insert('content_docs', ['doc' => $name] + $values);
+            }
+            DB::insert('revisions', ['doc' => $name, 'data' => $pubJson, 'note' => $note, 'user_id' => $userId, 'created_at' => now()]);
+        });
+        self::forget($name);
+        self::pruneRevisions();
+    }
+
     public static function discard(array $names): int
     {
         $n = 0;

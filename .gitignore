@@ -4,6 +4,9 @@ sparktec_admin.sql
 *.sql
 
 
+# Local settings (a developer's own database copy)
+app/config.local.php
+
 # Runtime data
 storage/*
 !storage/index.php

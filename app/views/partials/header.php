@@ -15,6 +15,13 @@ $mLinkCls = function (string $href): string {
 $current = function (string $href): string {
     return is_active_path($href) ? ' aria-current="page"' : '';
 };
+// Menu links to pages that are not published yet: hidden from visitors, dimmed while editing.
+$navHidden = function (Doc $l): bool {
+    return !edit_mode() && nav_link_pending($l->str('href'));
+};
+$navOff = function (Doc $l): string {
+    return edit_mode() && nav_link_pending($l->str('href')) ? ' data-cms-off="1"' : '';
+};
 $showServices = $site->bool('nav.show_services', true);
 $navLinkEdit = function (string $path) use ($site) {
     return $site->edit(["$path.label" => ['text', 'Menu label'], "$path.href" => ['url', 'Link']], 'Menu link');
@@ -55,7 +62,7 @@ $navLinkEdit = function (string $path) use ($site) {
   </div>
 
   <div class="container mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="flex justify-between items-center transition-all duration-500 py-1">
+    <div class="flex justify-between items-center transition-all duration-500 py-1" data-header-row>
       <a href="<?= e(url('/')) ?>" rel="home" class="flex items-center gap-3 group shrink-0">
         <?= $site->img('brand.logo', 'w-auto transition-all duration-500 group-hover:scale-105 h-14 lg:h-18', 'SPARKTECH Processes LLP',
             ['loading' => 'eager', 'width' => '1000', 'height' => '1000', 'data-top-class' => 'h-14 lg:h-18', 'data-scrolled-class' => 'h-13 lg:h-16', 'id' => 'site-logo'], 'Logo') ?>
@@ -63,8 +70,8 @@ $navLinkEdit = function (string $path) use ($site) {
 
       <nav class="hidden lg:flex items-center gap-1" aria-label="Main navigation">
         <div class="flex items-center gap-1"<?= $site->lst('nav.before', 'menu link') ?>>
-          <?php foreach ($site->each('nav.before') as $i => $l): ?>
-          <a href="<?= $l->url('href') ?>" class="text-sm font-medium tracking-wide transition-colors duration-300 py-2 px-3 rounded-lg <?= $linkCls($l->str('href')) ?>"<?= $current($l->str('href')) ?><?= $site->item($i) ?><?= $navLinkEdit("nav.before.$i") ?>><?= $l->v('label') ?></a>
+          <?php foreach ($site->each('nav.before') as $i => $l): if ($navHidden($l)) continue; ?>
+          <a href="<?= $l->url('href') ?>" class="text-sm font-medium tracking-wide transition-colors duration-300 py-2 px-3 rounded-lg <?= $linkCls($l->str('href')) ?>"<?= $current($l->str('href')) ?><?= $navOff($l) ?><?= $site->item($i) ?><?= $navLinkEdit("nav.before.$i") ?>><?= $l->v('label') ?></a>
           <?php endforeach; ?>
         </div>
 
@@ -99,14 +106,14 @@ $navLinkEdit = function (string $path) use ($site) {
         <?php endif; ?>
 
         <div class="flex items-center gap-1"<?= $site->lst('nav.after', 'menu link') ?>>
-          <?php foreach ($site->each('nav.after') as $i => $l): ?>
-          <a href="<?= $l->url('href') ?>" class="text-sm font-medium tracking-wide transition-colors duration-300 py-2 px-3 rounded-lg <?= $linkCls($l->str('href')) ?>"<?= $current($l->str('href')) ?><?= $site->item($i) ?><?= $navLinkEdit("nav.after.$i") ?>><?= $l->v('label') ?></a>
+          <?php foreach ($site->each('nav.after') as $i => $l): if ($navHidden($l)) continue; ?>
+          <a href="<?= $l->url('href') ?>" class="text-sm font-medium tracking-wide transition-colors duration-300 py-2 px-3 rounded-lg <?= $linkCls($l->str('href')) ?>"<?= $current($l->str('href')) ?><?= $navOff($l) ?><?= $site->item($i) ?><?= $navLinkEdit("nav.after.$i") ?>><?= $l->v('label') ?></a>
           <?php endforeach; ?>
         </div>
       </nav>
 
       <a href="<?= $nav->url('cta_href', '/contact/') ?>"<?= $site->edit(['nav.cta_small' => ['text', 'Small text'], 'contact.phone_display' => ['text', 'Phone number (shown)'], 'nav.cta_href' => ['url', 'Link']], 'Header enquiry button') ?>
-         class="hidden lg:flex items-center gap-3 px-6 py-2 bg-gray-900 text-white text-md font-bold rounded-full hover:bg-sky-600 transition-all duration-300 hover:shadow-lg hover:shadow-sky-500/20 whitespace-nowrap">
+         class="st-header-cta hidden lg:flex items-center gap-3 px-6 py-2 bg-gray-900 text-white text-md font-bold rounded-full hover:bg-sky-600 transition-all duration-300 hover:shadow-lg hover:shadow-sky-500/20 whitespace-nowrap">
         <span class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center" aria-hidden="true"><?= phone_solid_icon('w-4 h-4') ?></span>
         <span class="flex flex-col">
           <span class="text-xs font-light"><?= $nav->v('cta_small') ?></span>
@@ -126,7 +133,7 @@ $navLinkEdit = function (string $path) use ($site) {
     <div id="mobile-menu" class="lg:hidden overflow-hidden transition-all duration-500 ease-in-out max-h-0 opacity-0">
       <nav class="flex flex-col gap-1 overflow-y-auto max-h-[70vh]" aria-label="Mobile navigation">
         <div class="flex flex-col gap-1">
-          <?php foreach ($site->each('nav.before') as $l): ?>
+          <?php foreach ($site->each('nav.before') as $l): if ($navHidden($l)) continue; ?>
           <a href="<?= $l->url('href') ?>" class="text-base font-medium px-4 py-3 rounded-xl transition-all <?= $mLinkCls($l->str('href')) ?>"<?= $current($l->str('href')) ?>><?= $l->v('label') ?></a>
           <?php endforeach; ?>
         </div>
@@ -148,7 +155,7 @@ $navLinkEdit = function (string $path) use ($site) {
         </div>
         <?php endif; ?>
         <div class="flex flex-col gap-1">
-          <?php foreach ($site->each('nav.after') as $l): ?>
+          <?php foreach ($site->each('nav.after') as $l): if ($navHidden($l)) continue; ?>
           <a href="<?= $l->url('href') ?>" class="text-base font-medium px-4 py-3 rounded-xl transition-all <?= $mLinkCls($l->str('href')) ?>"<?= $current($l->str('href')) ?>><?= $l->v('label') ?></a>
           <?php endforeach; ?>
         </div>

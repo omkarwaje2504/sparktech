@@ -40,7 +40,8 @@ require ST_APP . '/views/icons.php';
 require ST_APP . '/views/components.php';
 require ST_APP . '/views/blocks.php';
 
-$configFile = ST_APP . '/config.php';
+// app/config.local.php (never committed) wins over app/config.php, e.g. a local SQLite copy.
+$configFile = is_file(ST_APP . '/config.local.php') ? ST_APP . '/config.local.php' : ST_APP . '/config.php';
 if (is_file($configFile)) {
     $GLOBALS['ST_CONFIG'] = require $configFile;
 } else {

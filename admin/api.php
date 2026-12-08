@@ -77,7 +77,7 @@ try {
             }
             $list = array_values($list);
             $n = count($list);
-            if (!in_array($op, ['add', 'add_block', 'add_photos', 'add_youtube'], true) && ($i < 0 || $i >= $n)) {
+            if (!in_array($op, ['add', 'add_block', 'add_photos', 'add_youtube', 'add_media'], true) && ($i < 0 || $i >= $n)) {
                 json_response(['ok' => false, 'error' => 'That item no longer exists. Reload the page.'], 409);
             }
             switch ($op) {
@@ -163,6 +163,34 @@ try {
                         if ($item[$field]['src'] !== '') {
                             $list[] = $item;
                         }
+                    }
+                    break;
+                case 'add_media':
+                    // Media gallery "+ Add new item": photos, video files (already uploaded)
+                    // or YouTube links, each a new item with its title shown below.
+                    $added = 0;
+                    foreach (array_slice((array)($body['items'] ?? []), 0, 60) as $m) {
+                        $type = (string)($m['type'] ?? '');
+                        $title = trim(clean_text((string)($m['title'] ?? ''), 160));
+                        if ($type === 'youtube') {
+                            $id = youtube_id((string)($m['url'] ?? ''));
+                            if ($id === '') {
+                                continue;
+                            }
+                            $list[] = ['image' => ['src' => '', 'alt' => $title], 'youtube' => 'https://www.youtube.com/watch?v=' . $id, 'caption' => $title];
+                        } elseif ($type === 'image' || $type === 'video') {
+                            $src = clean_url((string)($m['url'] ?? ''));
+                            if ($src === '' || ($type === 'video') !== is_video_src($src)) {
+                                continue;
+                            }
+                            $list[] = ['image' => ['src' => $src, 'alt' => $title], 'youtube' => '', 'caption' => $title];
+                        } else {
+                            continue;
+                        }
+                        $added++;
+                    }
+                    if (!$added) {
+                        json_response(['ok' => false, 'error' => 'Nothing to add — choose a photo, a video or a YouTube link.'], 422);
                     }
                     break;
                 case 'add_youtube':

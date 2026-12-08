@@ -73,6 +73,96 @@
     });
   });
 
+  // Sortable rows (Pages → top menu): drag the ⠿ handle with mouse or touch,
+  // or focus it and press ↑ / ↓. The row order is the order[] fields' order on save.
+  document.querySelectorAll('[data-sortable]').forEach(function (body) {
+    var form = body.closest('form');
+    var status = form && form.querySelector('[data-sort-status]');
+    var rows = function () { return Array.prototype.slice.call(body.querySelectorAll('tr[data-item]')); };
+    var nameOf = function (row) { var b = row.querySelector('td:nth-child(2) b'); return b ? b.textContent : 'Row'; };
+    var moved = function (row) {
+      if (status) status.textContent = nameOf(row) + ' moved to position ' + (rows().indexOf(row) + 1) + ' of ' + rows().length + '.';
+      body.dispatchEvent(new CustomEvent('sorted', { bubbles: true }));
+    };
+    body.addEventListener('pointerdown', function (e) {
+      var handle = e.target.closest('[data-drag-handle]');
+      if (!handle || e.button > 0) return;
+      var row = handle.closest('tr');
+      var start = rows().indexOf(row);
+      e.preventDefault();
+      try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+      row.classList.add('is-dragging');
+      body.classList.add('is-sorting');
+      var move = function (ev) {
+        var target = null;
+        rows().some(function (r) {
+          if (r === row) return false;
+          var b = r.getBoundingClientRect();
+          if (ev.clientY < b.top + b.height / 2) { target = r; return true; }
+          return false;
+        });
+        if (target) { if (row.nextElementSibling !== target) body.insertBefore(row, target); }
+        else if (body.lastElementChild !== row) body.appendChild(row);
+      };
+      // Listen on the whole page so letting go anywhere ends the drag.
+      var end = function () {
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', end);
+        document.removeEventListener('pointercancel', end);
+        row.classList.remove('is-dragging');
+        body.classList.remove('is-sorting');
+        if (rows().indexOf(row) !== start) moved(row);
+      };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', end);
+      document.addEventListener('pointercancel', end);
+    });
+    body.addEventListener('keydown', function (e) {
+      var handle = e.target.closest('[data-drag-handle]');
+      if (!handle) return;
+      var row = handle.closest('tr');
+      if (e.key === 'ArrowUp' && row.previousElementSibling) body.insertBefore(row, row.previousElementSibling);
+      else if (e.key === 'ArrowDown' && row.nextElementSibling) body.insertBefore(row.nextElementSibling, row);
+      else return;
+      e.preventDefault();
+      handle.focus();
+      moved(row);
+    });
+  });
+
+  // Pages → top menu: live preview, dimmed rows when not in the menu, unsaved-changes warning.
+  var menuForm = document.querySelector('[data-menu-form]');
+  if (menuForm) {
+    var preview = document.querySelector('[data-menu-preview]');
+    var dirtyNote = menuForm.querySelector('[data-menu-dirty]');
+    var dirty = false;
+    var draw = function () {
+      if (!preview) return;
+      preview.textContent = '';
+      menuForm.querySelectorAll('tbody[data-sortable] tr[data-item]').forEach(function (row) {
+        var on = row.querySelector('[data-menu-show]').checked;
+        row.classList.toggle('is-off', !on);
+        if (!on) return;
+        var key = row.querySelector('input[name="order[]"]').value;
+        var chip = document.createElement('span');
+        chip.textContent = row.querySelector('[data-menu-label]').value.trim() || row.querySelector('td:nth-child(2) b').textContent;
+        if (key === 'services') chip.textContent += ' ▾';
+        preview.appendChild(chip);
+      });
+    };
+    var changed = function () {
+      dirty = true;
+      if (dirtyNote) dirtyNote.hidden = false;
+      draw();
+    };
+    menuForm.addEventListener('sorted', changed);
+    menuForm.addEventListener('input', function (e) { if (e.target.matches('[data-menu-label], [data-menu-show]')) changed(); });
+    menuForm.addEventListener('change', function (e) { if (e.target.matches('[data-menu-show]')) changed(); });
+    menuForm.addEventListener('submit', function () { dirty = false; });
+    window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+    draw();
+  }
+
   // Drag & drop upload area: auto-submit when files are chosen.
   var dz = document.querySelector('[data-dropzone]');
   if (dz) {
