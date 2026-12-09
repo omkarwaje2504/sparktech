@@ -64,8 +64,8 @@ $navLinkEdit = function (string $path) use ($site) {
   <div class="container mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex justify-between items-center transition-all duration-500 py-1" data-header-row>
       <a href="<?= e(url('/')) ?>" rel="home" class="flex items-center gap-3 group shrink-0">
-        <?= $site->img('brand.logo', 'w-auto transition-all duration-500 group-hover:scale-105 h-14 lg:h-18', 'SPARKTECH Processes LLP',
-            ['loading' => 'eager', 'width' => '1000', 'height' => '1000', 'data-top-class' => 'h-14 lg:h-18', 'data-scrolled-class' => 'h-13 lg:h-16', 'id' => 'site-logo'], 'Logo') ?>
+        <?= $site->img('brand.logo', 'w-auto transition-all duration-500 group-hover:scale-105 st-logo-top', 'SPARKTECH Processes LLP',
+            ['loading' => 'eager', 'width' => '1000', 'height' => '1000', 'data-top-class' => 'st-logo-top', 'data-scrolled-class' => 'st-logo-scrolled', 'id' => 'site-logo'], 'Logo') ?>
       </a>
 
       <nav class="hidden lg:flex items-center gap-1" aria-label="Main navigation">
