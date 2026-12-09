@@ -28,11 +28,14 @@
 #site-header [data-header-row] nav a,#site-header [data-header-row] nav [data-dropdown-toggle]{white-space:nowrap}
 #site-header.is-crowded [data-header-row] nav a,#site-header.is-crowded [data-header-row] nav [data-dropdown-toggle]{padding-left:.4rem;padding-right:.4rem;font-size:13px}
 #site-header.is-crowded .st-header-cta{display:none}
-#site-header.is-crowded #site-logo{height:57px}
-/* Header logo height: at the top of the page / after scrolling (swapped by initHeader() in assets/js/site.js) */
-.st-logo-top{height:61px}
-.st-logo-scrolled{height:57px}
-@media (width>=64rem){.st-logo-top{height:77px}.st-logo-scrolled{height:69px}}
+#site-header.is-crowded #site-logo{height:calc(var(--logo-d,77px) - 20px)}
+/* Header logo height: at the top of the page / after scrolling (swapped by initHeader() in assets/js/site.js).
+   --logo-d / --logo-m come from Admin → Settings → Header logo size (logo_height_style() in app/lib/view.php). */
+.st-logo-top{height:var(--logo-m,61px)}
+.st-logo-scrolled{height:calc(var(--logo-m,61px) - 4px)}
+@media (width>=64rem){.st-logo-top{height:var(--logo-d,77px)}.st-logo-scrolled{height:calc(var(--logo-d,77px) - 8px)}}
+/* Phones: a tall (wide) logo scales down instead of pushing the menu button off screen */
+@media (width<64rem){#site-logo{max-width:calc(100vw - 6.5rem);object-fit:contain;object-position:left center}}
 #site-header.is-packed [data-header-row]>nav{display:none}
 #site-header.is-packed #mobile-toggle,#site-header.is-packed #mobile-menu{display:block}
 /* Added by hand: media gallery section (gallery_media_html() in app/views/blocks.php, initMediaGalleries() in assets/js/site.js) */

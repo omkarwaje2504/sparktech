@@ -45,6 +45,11 @@ if (is_post()) {
             }
             Settings::set($k, preg_replace('/[^A-Za-z0-9_\-=.]/', '', $raw));
         }
+        // Header logo height (px). Blank = the built-in size.
+        foreach (LOGO_HEIGHTS as $k => [$def, $min, $max]) {
+            $raw = trim((string)($_POST[$k] ?? ''));
+            Settings::set($k, is_numeric($raw) ? (string)max($min, min($max, (int)round((float)$raw))) : '');
+        }
         if (($_POST['geo_token'] ?? '') !== '') {
             Settings::set('geo_token', trim((string)$_POST['geo_token']));
         } elseif (!empty($_POST['geo_token_clear'])) {
@@ -114,6 +119,18 @@ admin_header('Settings', 'settings');
         <label>Password <input type="password" name="smtp_pass" placeholder="<?= Settings::get('smtp_pass', '') !== '' ? '•••••••• (saved — leave blank to keep)' : '' ?>" autocomplete="new-password"></label>
       </div>
     </details>
+  </div>
+  <div class="adm-card" id="logo">
+    <h3>Header logo size</h3>
+    <p class="adm-muted adm-small">Height of the logo in the top menu, at the top of the page. It shrinks a little once the visitor scrolls (8px on desktop, 4px on mobile), and more on narrow laptop screens where the menu only just fits. Leave a box empty to use the standard size. To change the logo picture itself: <b>Edit website</b> → click the logo.</p>
+    <div class="adm-grid2">
+      <?php foreach (['logo_h_desktop' => 'Desktop (px)', 'logo_h_mobile' => 'Mobile (px)'] as $k => $lbl): [$def, $min, $max] = LOGO_HEIGHTS[$k]; ?>
+      <label><?= e($lbl) ?>
+        <input type="number" name="<?= $k ?>" min="<?= $min ?>" max="<?= $max ?>" step="1" value="<?= $s($k) ?>" placeholder="<?= $def ?>">
+        <small class="adm-muted">Standard: <?= $def ?>. Allowed: <?= $min ?>–<?= $max ?>.</small>
+      </label>
+      <?php endforeach; ?>
+    </div>
   </div>
   <div class="adm-card">
     <h3>Image compression</h3>

@@ -3,6 +3,29 @@
  * View rendering: page template → layout.
  */
 
+/** Header logo height settings (Admin → Settings): key => [standard px, min, max]. */
+const LOGO_HEIGHTS = [
+    'logo_h_desktop' => [77, 40, 140],
+    'logo_h_mobile' => [61, 32, 80],
+];
+
+/**
+ * Inline style for the header logo: the saved heights as CSS variables used by the
+ * .st-logo-* rules in assets/css/site.css ('' when both use the standard size).
+ */
+function logo_height_style(): string
+{
+    $css = '';
+    foreach (['logo_h_desktop' => '--logo-d', 'logo_h_mobile' => '--logo-m'] as $k => $var) {
+        [, $min, $max] = LOGO_HEIGHTS[$k];
+        $v = (string)Settings::get($k, '');
+        if (is_numeric($v)) {
+            $css .= $var . ':' . max($min, min($max, (int)$v)) . 'px;';
+        }
+    }
+    return rtrim($css, ';');
+}
+
 /** Menu address made comparable: "/about" → "/about/". Other sites, tel:, mailto: and #anchors stay as they are. */
 function nav_path(string $href): string
 {
