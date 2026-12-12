@@ -29,6 +29,11 @@ $GLOBALS['ST_PATH'] = $uri;
 $segments = array_values(array_filter(explode('/', trim($uri, '/')), 'strlen'));
 
 // ---- Special endpoints ---------------------------------------------------------
+// Uploads kept outside the site folder (see Media::storeRoot); real files never reach here.
+if (str_starts_with($uri, '/uploads/')) {
+    Media::serveUpload($uri);
+    exit;
+}
 if ($uri === '/contact/submit' || $uri === '/contact/submit/') {
     require ST_APP . '/handlers/contact-submit.php';
     exit;

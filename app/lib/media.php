@@ -32,7 +32,117 @@ final class Media
         'video/webm' => 'webm',
         'application/pdf' => 'pdf',
     ];
+    /** Types an uploaded file may be served as (by serveUpload). */
+    const SERVE_TYPES = ['webp' => 'image/webp', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png',
+        'gif' => 'image/gif', 'avif' => 'image/avif', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'pdf' => 'application/pdf'];
     const DEFAULT_QUALITY = 80;
+
+    /**
+     * Folder that new uploads are saved in (files go to <folder>/uploads/YYYY/MM/…).
+     * On the live server the site lives in public_html, which the Git deploy rewrites, so
+     * anything saved there that is not in the repository is wiped. New uploads therefore go
+     * to a "website-uploads" folder beside public_html, which deploys never touch. Override
+     * with 'uploads_dir' in the config; elsewhere (local copies) the site folder is used.
+     */
+    public static function storeRoot(): string
+    {
+        static $root = null;
+        if ($root !== null) {
+            return $root;
+        }
+        $configured = cfg('uploads_dir');
+        if (is_string($configured) && $configured !== '') {
+            return $root = rtrim($configured, '/\\');
+        }
+        if (basename(ST_ROOT) === 'public_html') {
+            $outside = dirname(ST_ROOT) . '/website-uploads';
+            if ((is_dir($outside) || @mkdir($outside, 0755, true)) && is_writable($outside)) {
+                return $root = $outside;
+            }
+        }
+        return $root = ST_ROOT;
+    }
+
+    /** Absolute file for an upload address like /uploads/2026/12/x.webp, or null (site folder first, then the outside folder). */
+    public static function localFile(string $path): ?string
+    {
+        $path = '/' . ltrim((string)parse_url($path, PHP_URL_PATH), '/');
+        if (!preg_match('~^/uploads/[A-Za-z0-9._/-]+$~', $path) || str_contains($path, '..')) {
+            return null;
+        }
+        foreach (array_unique([ST_ROOT, self::storeRoot()]) as $root) {
+            if (is_file($root . $path)) {
+                return $root . $path;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * GET /uploads/… for files kept outside the site folder (files inside it are served by
+     * the web server directly). Long cache, 304s, and byte ranges so videos can be scrubbed.
+     */
+    public static function serveUpload(string $path): void
+    {
+        $file = self::localFile($path);
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        if ($file === null || !isset(self::SERVE_TYPES[$ext])) {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo 'Not found';
+            return;
+        }
+        $size = (int)filesize($file);
+        $mtime = (int)filemtime($file);
+        $etag = '"' . dechex($mtime) . '-' . dechex($size) . '"';
+        header('Content-Type: ' . self::SERVE_TYPES[$ext]);
+        header('Cache-Control: public, max-age=31536000');
+        header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');
+        header('ETag: ' . $etag);
+        header('Accept-Ranges: bytes');
+        header('X-Content-Type-Options: nosniff');
+        if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
+            http_response_code(304);
+            return;
+        }
+        $start = 0;
+        $end = $size - 1;
+        if (preg_match('/^bytes=(\d*)-(\d*)$/', (string)($_SERVER['HTTP_RANGE'] ?? ''), $m) && ($m[1] !== '' || $m[2] !== '')) {
+            if ($m[1] === '') {
+                $start = max(0, $size - (int)$m[2]);
+            } else {
+                $start = (int)$m[1];
+                $end = $m[2] !== '' ? min((int)$m[2], $size - 1) : $size - 1;
+            }
+            if ($start > $end || $start >= $size) {
+                http_response_code(416);
+                header('Content-Range: bytes */' . $size);
+                return;
+            }
+            http_response_code(206);
+            header('Content-Range: bytes ' . $start . '-' . $end . '/' . $size);
+        }
+        header('Content-Length: ' . ($end - $start + 1));
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') {
+            return;
+        }
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        $fh = fopen($file, 'rb');
+        fseek($fh, $start);
+        $left = $end - $start + 1;
+        while ($left > 0 && !feof($fh)) {
+            $chunk = fread($fh, (int)min(1048576, $left));
+            if ($chunk === false) {
+                break;
+            }
+            echo $chunk;
+            $left -= strlen($chunk);
+            flush();
+        }
+        fclose($fh);
+    }
     const DEFAULT_MAX = 2400;
 
     /** @return array{0:int,1:int} [quality 40–95, max side 600–6000 px] */
@@ -117,7 +227,7 @@ final class Media
         $base = slugify(pathinfo((string)$file['name'], PATHINFO_FILENAME)) ?: 'file';
         $base = substr($base, 0, 60);
         $dirRel = '/uploads/' . date('Y') . '/' . date('m');
-        $dirAbs = ST_ROOT . $dirRel;
+        $dirAbs = self::storeRoot() . $dirRel;
         if (!is_dir($dirAbs) && !mkdir($dirAbs, 0755, true) && !is_dir($dirAbs)) {
             throw new RuntimeException('Could not create the uploads folder. Check folder permissions.');
         }
@@ -450,7 +560,7 @@ final class Media
     {
         $out = [];
         foreach (DB::all('SELECT * FROM {media} ORDER BY id DESC LIMIT ' . (int)$limit) as $r) {
-            if (!is_file(ST_ROOT . $r['path'])) {
+            if (self::localFile($r['path']) === null) {
                 continue;
             }
             $out[] = [
@@ -508,10 +618,9 @@ final class Media
         if (!$row) {
             return false;
         }
-        $abs = realpath(ST_ROOT . $row['path']);
-        $uploads = realpath(ST_ROOT . '/uploads');
-        if ($abs && $uploads && str_starts_with($abs, $uploads) && is_file($abs)) {
-            @unlink($abs);
+        $file = self::localFile((string)$row['path']);
+        if ($file !== null) {
+            @unlink($file);
         }
         DB::exec('DELETE FROM {media} WHERE id = ?', [$id]);
         return true;

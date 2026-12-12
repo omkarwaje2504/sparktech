@@ -56,8 +56,9 @@ function seo_image_size(string $src): ?array
     if ($src === '' || preg_match('~^(https?:)?//~i', $src)) {
         return null;
     }
-    $file = ST_ROOT . '/' . ltrim((string)parse_url($src, PHP_URL_PATH), '/');
-    $info = is_file($file) ? @getimagesize($file) : false;
+    $path = '/' . ltrim((string)parse_url($src, PHP_URL_PATH), '/');
+    $file = str_starts_with($path, '/uploads/') ? Media::localFile($path) : ST_ROOT . $path;
+    $info = $file !== null && is_file($file) ? @getimagesize($file) : false;
     return $info ? [(int)$info[0], (int)$info[1]] : null;
 }
 
