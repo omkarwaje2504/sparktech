@@ -27,7 +27,7 @@ $navLinkEdit = function (string $path) use ($site) {
     return $site->edit(["$path.label" => ['text', 'Menu label'], "$path.href" => ['url', 'Link']], 'Menu link');
 };
 ?>
-<header id="site-header" data-top-class="bg-white shadow-sm" data-scrolled-class="bg-white/95 backdrop-blur-md shadow-lg"
+<header id="site-header"<?= ($navText = nav_text_style()) !== '' ? ' style="' . e($navText) . '"' : '' ?> data-top-class="bg-white shadow-sm" data-scrolled-class="bg-white/95 backdrop-blur-md shadow-lg"
         class="fixed top-0 left-0 right-0 z-50 transition-all duration-500 bg-white shadow-sm">
   <div class="w-full bg-slate-200">
     <div class="container mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row w-full justify-end lg:items-center lg:gap-4 py-1 lg:py-0">

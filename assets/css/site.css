@@ -26,7 +26,10 @@
 
 /* Added by hand (the Tailwind source is no longer in this repo): top menu fit, see initMenuFit() in assets/js/site.js */
 #site-header [data-header-row] nav a,#site-header [data-header-row] nav [data-dropdown-toggle]{white-space:nowrap}
-#site-header.is-crowded [data-header-row] nav a,#site-header.is-crowded [data-header-row] nav [data-dropdown-toggle]{padding-left:.4rem;padding-right:.4rem;font-size:13px}
+#site-header.is-crowded [data-header-row] nav>div>a,#site-header.is-crowded [data-header-row] nav [data-dropdown-toggle]{padding-left:.4rem;padding-right:.4rem;font-size:calc(var(--nav-d,14px) - 1px)}
+/* Menu link text size: --nav-d / --nav-m from Admin → Settings → Menu text size (nav_text_style() in app/lib/view.php) */
+#site-header [data-header-row] nav>div>a,#site-header [data-header-row] nav [data-dropdown-toggle]{font-size:var(--nav-d,14px)}
+#mobile-menu nav>div>a,#mobile-services-toggle{font-size:var(--nav-m,16px)}
 #site-header.is-crowded .st-header-cta{display:none}
 #site-header.is-crowded #site-logo{height:calc(var(--logo-d,77px) - 20px)}
 /* Header logo height: at the top of the page / after scrolling (swapped by initHeader() in assets/js/site.js).

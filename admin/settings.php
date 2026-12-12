@@ -45,8 +45,8 @@ if (is_post()) {
             }
             Settings::set($k, preg_replace('/[^A-Za-z0-9_\-=.]/', '', $raw));
         }
-        // Header logo height (px). Blank = the built-in size.
-        foreach (LOGO_HEIGHTS as $k => [$def, $min, $max]) {
+        // Header logo height and menu text size (px). Blank = the built-in size.
+        foreach (LOGO_HEIGHTS + NAV_TEXT_SIZES as $k => [$def, $min, $max]) {
             $raw = trim((string)($_POST[$k] ?? ''));
             Settings::set($k, is_numeric($raw) ? (string)max($min, min($max, (int)round((float)$raw))) : '');
         }
@@ -125,6 +125,18 @@ admin_header('Settings', 'settings');
     <p class="adm-muted adm-small">Height of the logo in the top menu, at the top of the page. It shrinks a little once the visitor scrolls (8px on desktop, 4px on mobile), and more on narrow laptop screens where the menu only just fits. Leave a box empty to use the standard size. To change the logo picture itself: <b>Edit website</b> → click the logo.</p>
     <div class="adm-grid2">
       <?php foreach (['logo_h_desktop' => 'Desktop (px)', 'logo_h_mobile' => 'Mobile (px)'] as $k => $lbl): [$def, $min, $max] = LOGO_HEIGHTS[$k]; ?>
+      <label><?= e($lbl) ?>
+        <input type="number" name="<?= $k ?>" min="<?= $min ?>" max="<?= $max ?>" step="1" value="<?= $s($k) ?>" placeholder="<?= $def ?>">
+        <small class="adm-muted">Standard: <?= $def ?>. Allowed: <?= $min ?>–<?= $max ?>.</small>
+      </label>
+      <?php endforeach; ?>
+    </div>
+  </div>
+  <div class="adm-card" id="menu-text">
+    <h3>Menu text size</h3>
+    <p class="adm-muted adm-small">Size of the link text in the top menu (Home, About, All Services…). On narrow laptop screens where the menu only just fits it is shown 1px smaller. Leave a box empty to use the standard size. Change the order and labels in <a href="<?= e(url('/admin/pages.php')) ?>">Pages</a>.</p>
+    <div class="adm-grid2">
+      <?php foreach (['nav_text_desktop' => 'Desktop menu (px)', 'nav_text_mobile' => 'Mobile menu (px)'] as $k => $lbl): [$def, $min, $max] = NAV_TEXT_SIZES[$k]; ?>
       <label><?= e($lbl) ?>
         <input type="number" name="<?= $k ?>" min="<?= $min ?>" max="<?= $max ?>" step="1" value="<?= $s($k) ?>" placeholder="<?= $def ?>">
         <small class="adm-muted">Standard: <?= $def ?>. Allowed: <?= $min ?>–<?= $max ?>.</small>

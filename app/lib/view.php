@@ -26,6 +26,29 @@ function logo_height_style(): string
     return rtrim($css, ';');
 }
 
+/** Menu link text size settings (Admin → Settings): key => [standard px, min, max]. */
+const NAV_TEXT_SIZES = [
+    'nav_text_desktop' => [14, 11, 22],
+    'nav_text_mobile' => [16, 12, 22],
+];
+
+/**
+ * Inline style for the header: the saved menu text sizes as CSS variables used by
+ * the --nav-d / --nav-m rules in assets/css/site.css ('' when both use the standard size).
+ */
+function nav_text_style(): string
+{
+    $css = '';
+    foreach (['nav_text_desktop' => '--nav-d', 'nav_text_mobile' => '--nav-m'] as $k => $var) {
+        [, $min, $max] = NAV_TEXT_SIZES[$k];
+        $v = (string)Settings::get($k, '');
+        if (is_numeric($v)) {
+            $css .= $var . ':' . max($min, min($max, (int)$v)) . 'px;';
+        }
+    }
+    return rtrim($css, ';');
+}
+
 /** Menu address made comparable: "/about" → "/about/". Other sites, tel:, mailto: and #anchors stay as they are. */
 function nav_path(string $href): string
 {
